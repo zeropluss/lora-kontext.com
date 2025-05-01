@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线书签生成器</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            padding: 20px;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        h1 {
+            text-align: center;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+        }
+        input, textarea, select, button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+            font-size: 16px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        pre {
+            background-color: #f4f4f4;
+            padding: 15px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            position: relative;
+            font-family: monospace, monospace;
+            font-size: 14px;
+        }
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 6px 12px;
+            background-color: #1E90FF;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .copy-btn:hover {
+            background-color: #0b7dda;
+        }
+
+        /* Mobile Responsiveness */
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            label, input, textarea, select, button {
+                font-size: 14px;
+                padding: 8px;
+            }
+            pre {
+                font-size: 12px;
+                padding: 10px;
+            }
+            .copy-btn {
+                font-size: 12px;
+                padding: 4px 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>在线书签生成器</h1>
+    
+    <label for="pageType">选择书签适用范围：</label>
+    <select id="pageType" onchange="toggleFixedUrlInput()">
+        <option value="all">适用于所有网站</option>
+        <option value="fixedPage">仅针对固定页面</option>
+    </select>
+
+    <div id="fixedUrlDiv" style="display:none;">
+        <label for="specificUrl">如果选择固定页面，输入页面 URL（例如：`https://www.google.com/search`）：</label>
+        <input type="text" id="specificUrl" placeholder="输入固定页面 URL" />
+    </div>
+
+    <label for="tools">工具链接 (每行一个工具 URL，例如 `https://example.com?q=关键词`):</label>
+    <textarea id="tools" rows="4" placeholder="请输入工具链接"></textarea>
+
+    <button onclick="generateBookmark()">生成书签代码</button>
+
+    <h3>生成的书签代码：</h3>
+    <pre id="output">
+        <!-- 书签代码会显示在这里 -->
+    </pre>
+
+    <h3>如何使用：</h3>
+    <p>1. 选择书签适用范围（所有网站或固定页面）。</p>
+    <p>2. 输入工具链接（每个工具链接占一行）。</p>
+    <p>3. 点击“生成书签代码”按钮，生成的代码会显示在下方。</p>
+    <p>4. 复制生成的书签代码并将其保存为浏览器书签。</p>
+
+    <h3>注意：</h3>
+    <p>当你点击生成的书签时，它将自动打开一个或多个工具链接。如果你的浏览器设置为阻止弹出窗口，请允许弹出窗口。</p>
+
+    <script>
+        function toggleFixedUrlInput() {
+            const pageType = document.getElementById('pageType').value;
+            const fixedUrlDiv = document.getElementById('fixedUrlDiv');
+            if (pageType === 'fixedPage') {
+                fixedUrlDiv.style.display = 'block';
+            } else {
+                fixedUrlDiv.style.display = 'none';
+            }
+        }
+
+        function generateBookmark() {
+            const pageType = document.getElementById('pageType').value;
+            const specificUrl = document.getElementById('specificUrl').value.trim();
+            const tools = document.getElementById('tools').value.trim().split('\n');
+
+            if (tools.length === 0 || tools.some(url => !url)) {
+                alert('请输入有效的工具链接!');
+                return;
+            }
+
+            let bookmarkCode = '';
+
+            if (pageType === 'fixedPage') {
+                // 针对固定页面生成书签代码
+                if (!specificUrl) {
+                    alert('请输入固定页面 URL!');
+                    return;
+                }
+                bookmarkCode = `javascript:(function(){\n`;
+                bookmarkCode += `  if(window.location.href.indexOf('${specificUrl}') !== -1) {\n`;
+
+                tools.forEach(url => {
+                    bookmarkCode += `    window.open('${url.replace('关键词', "' + encodeURIComponent(new URLSearchParams(window.location.search).get('q')) + '")}');\n`;
+                });
+
+                bookmarkCode += `  } else {\n`;
+                bookmarkCode += `    alert('当前页面不匹配');\n`;
+                bookmarkCode += `  }\n`;
+                bookmarkCode += `})();`;
+
+            } else {
+                // 针对所有网站生成书签代码
+                bookmarkCode = `javascript:(function(){\n`;
+                bookmarkCode += `  var domain = window.location.hostname;\n`;
+
+                tools.forEach(url => {
+                    bookmarkCode += `    window.open('${url.replace('域名', "' + encodeURIComponent(domain) + '")}');\n`;
+                });
+
+                bookmarkCode += `})();`;
+            }
+
+            // 显示生成的书签代码并插入复制按钮
+            const outputArea = document.getElementById('output');
+            outputArea.textContent = bookmarkCode;
+
+            // 创建复制按钮
+            const copyButton = document.createElement('button');
+            copyButton.textContent = '复制代码';
+            copyButton.classList.add('copy-btn');
+            copyButton.onclick = () => copyToClipboard(bookmarkCode);
+            outputArea.appendChild(copyButton);
+        }
+
+        function copyToClipboard(code) {
+            const textarea = document.createElement('textarea');
+            textarea.value = code;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            alert('书签代码已复制到剪贴板');
+        }
+    </script>
+
+    <h3>案例书签代码：</h3>
+
+    <h4>1. 针对 **所有网站**（查询外链和流量）：</h4>
+    <pre id="bookmark1">
+        javascript:(function() {
+            var domain = window.location.hostname;
+            var ahrefsBacklinkUrl = 'https://ahrefs.com/backlink-checker?input=' + encodeURIComponent(domain) + '&mode=subdomains';
+            var ahrefsTrafficUrl = 'https://ahrefs.com/traffic-checker?input=' + encodeURIComponent(domain) + '&mode=subdomains';
+            window.open(ahrefsBacklinkUrl, '_blank');
+            window.open(ahrefsTrafficUrl, '_blank');
+        })();
+    </pre>
+    <button class="copy-btn" onclick="copyToClipboard(document.getElementById('bookmark1').textContent)">复制代码</button>
+
+    <h4>2. 针对 **固定页面**（查询关键词相关工具）：</h4>
+    <pre id="bookmark2">
+        javascript:(function(){
+            var keyword = decodeURIComponent(new URLSearchParams(window.location.search).get('q') || '');
+            if(keyword){
+                window.open('https://query.domains/?search=' + encodeURIComponent(keyword));
+                window.open('https://trends.google.com/trends/explore?date=now 7-d&q=' + encodeURIComponent(keyword));
+                window.open('https://ahrefs.com/keyword-difficulty/?country=us&input=' + encodeURIComponent(keyword));
+                window.open('https://ahrefs.com/keyword-generator/?country=us&input=' + encodeURIComponent(keyword));
+            } else {
+                alert('未找到搜索关键词');
+            }
+        })();
+    </pre>
+    <button class="copy-btn" onclick="copyToClipboard(document.getElementById('bookmark2').textContent)">复制代码</button>
+
+    <h3>代码解释：</h3>
+    <ul>
+        <li><b>window.location.hostname</b>: 获取当前页面的域名。</li>
+        <li><b>window.open()</b>: 打开一个新的浏览器窗口或标签，加载指定的 URL。</li>
+        <li><b>URLSearchParams(window.location.search)</b>: 从 URL 获取查询参数，例如 `<site>?q=keyword` 中的 `q` 参数。</li>
+        <li><b>encodeURIComponent()</b>: 编码参数，以确保它在 URL 中是合法的。</li>
+        <li><b>decodeURIComponent()</b>: 解码编码的 URL 参数。</li>
+    </ul>
+</body>
+</html>
